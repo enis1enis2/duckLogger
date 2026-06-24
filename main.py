@@ -1,7 +1,7 @@
 from machine import Pin
 import neopixel
 import time
-
+import asyncio
 
 PIN_NUM = 48  
 NUM_LEDS = 1
@@ -18,22 +18,21 @@ for _ in range(5):
     time.sleep(0.2)
 
 # main
-from machine import UART
-from uart_buffer import UARTBuffer
+from usb_host_handler import USBHostHandler
 from key_led import KeyboardLED
 from logger import Log
 from keyboard import Keyboard
-import asyncio
 
-uart = UART(1, baudrate=115200, tx=Pin(2), rx=Pin(1) )
+# Initialize USB Host
+usb_host = USBHostHandler()
+usb_host.start()
 
-buffer = UARTBuffer(uart)
-led = KeyboardLED(uart)
+led = KeyboardLED(usb_host)
 log = Log(20_000, led) # flush to file when there's 20,000 char in the buffer
-kbd = Keyboard()
+kbd = Keyboard(init_device=False) # Native USB is in Host mode, cannot emulate device
 
 from api import DuckLoggerAPI
-from mapper import HIDEncoder, mod_map
+from mapper import HIDEncoder
 from duckyscript import DuckyScript
 import wifi_radio
 wifi_radio.start()
@@ -69,12 +68,9 @@ async def main():
             kbd.send_keys([]) # release
             continue
 
-        if not uart.any():
-            await asyncio.sleep(0)
-            continue
-
-
-        frame = await buffer.get_frame()
+        # Get frame from USB Host
+        # This will block (yield) until a report is received
+        frame = await usb_host.get_frame()
 
         led.update_led(frame)
         kbd.emulate(frame)
@@ -87,4 +83,3 @@ async def main():
 
 
 asyncio.run(main())
-

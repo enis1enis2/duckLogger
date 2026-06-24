@@ -1,13 +1,23 @@
-import usb.device
-from usb.device.keyboard import KeyboardInterface
+try:
+    import usb.device
+    from usb.device.keyboard import KeyboardInterface
+except ImportError:
+    usb = None
 
 class Keyboard:
-    def __init__(self) -> None:
-        self.kbd = KeyboardInterface()
-        usb.device.get().init(self.kbd)
+    def __init__(self, init_device=True) -> None:
+        self.kbd = None
+        if init_device and usb is not None:
+            try:
+                self.kbd = KeyboardInterface()
+                usb.device.get().init(self.kbd)
+            except Exception as e:
+                print(f"Failed to initialize USB Device: {e}")
+
     def send_keys(self, keys):
-        # keys is a iterable with byte(8 bit int, hex or binary) elements
-        self.kbd.send_keys(keys)
+        if self.kbd:
+            # keys is a iterable with byte(8 bit int, hex or binary) elements
+            self.kbd.send_keys(keys)
 
     def get_modifiers(self, frame) -> list:
         mod_byte = frame[3]
@@ -36,5 +46,6 @@ class Keyboard:
         return all_keys
 
     def emulate(self, frame):
-        keys = self._get_all_keys(frame)
-        self.send_keys(keys)
+        if self.kbd:
+            keys = self._get_all_keys(frame)
+            self.send_keys(keys)

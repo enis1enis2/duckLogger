@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-flasher.py - Automates flashing DuckLogger onto a MicroPython board.
+flasher.py - Automates flashing DuckLogger (USB Host Edition) onto a MicroPython board.
 Run from the root of the duckLogger directory.
 """
 
@@ -59,8 +59,9 @@ wait_for_board()
 
 # Install packages on board
 step("Install MicroPython packages")
-run("mpremote mip install usb-device",          "usb-device")
-run("mpremote mip install usb-device-keyboard", "usb-device-keyboard")
+# Note: usb-host is often built into the firmware for ESP32-S3, but some helper libs might be needed.
+# We keep the core dependencies that are still relevant.
+run("mpremote mip install usb-device",          "usb-device") # Still used by lib/keyboard.py if enabled
 
 # Compress index.html
 step("Compress index.html")
@@ -83,4 +84,4 @@ print("  Removed index.html.gz")
 step("Reboot board")
 run("mpremote reset", "Resetting board")
 
-print("\nDone.")
+print("\nDone. USB Host Logger is ready.")
