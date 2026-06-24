@@ -1,44 +1,39 @@
 class KeyboardLED:
-    def __init__(self, uart: UART) -> None:
-        # Standard 11-byte specific data frame for LED control (Cmd 0x12)
-        # Byte 7 is the LED status bitmask
-        self.uart = uart
-        self.frame = bytearray([0x57, 0xAB, 0x12, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFF, 0x00, 0x20])
+    def __init__(self, usb_host) -> None:
+        # usb_host is an instance of USBHostHandler
+        self.usb_host = usb_host
+        self.led_mask = 0x00 # Bit 0=NumLock, 1=CapsLock, 2=ScrollLock
         self.num_lock = False
         self.caps_lock = False
         self.scrol_llock = False
     
-    def xor_seventh(self, mask: int) -> bytearray:
-        self.frame[7] ^= mask
-        return self.frame
+    def _update_host(self):
+        self.usb_host.send_led_report(self.led_mask)
 
-    def toggle_numlock(self) -> bytearray:
+    def toggle_numlock(self):
         # Bit 0 = Num Lock
-        self.xor_seventh(0x01) 
+        self.led_mask ^= 0x01
         self.num_lock = not self.num_lock
-        return self.frame
+        self._update_host()
 
-    def toggle_capslock(self) -> bytearray:
+    def toggle_capslock(self):
         # Bit 1 = Caps Lock
-        self.xor_seventh(0x02) 
+        self.led_mask ^= 0x02
         self.caps_lock = not self.caps_lock
-        return self.frame
+        self._update_host()
 
-    def toggle_scrolllock(self) -> bytearray:
+    def toggle_scrolllock(self):
         # Bit 2 = Scroll Lock
-        self.xor_seventh(0x04) 
+        self.led_mask ^= 0x04
         self.scrol_llock = not self.scrol_llock
-        return self.frame
+        self._update_host()
 
     def update_led(self, frame) -> None:
         key_codes = [ key_code for key_code in frame[5:]]
         for code in key_codes:
-            if code == 0x39:
+            if code == 0x39: # CAPS LOCK
                 self.toggle_capslock()
-            elif code == 0x53:
+            elif code == 0x53: # NUM LOCK
                 self.toggle_numlock()
-            elif code == 0x57:
+            elif code == 0x57: # SCROLL LOCK
                 self.toggle_scrolllock()
-        self.uart.write(self.frame)
-
-
